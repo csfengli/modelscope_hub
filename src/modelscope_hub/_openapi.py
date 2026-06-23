@@ -36,9 +36,14 @@ from .errors import (
     raise_for_status,
 )
 from .types import (
+    CreateDatasetPayload,
+    CreateModelPayload,
     CreateSkillPayload,
     CreateStudioPayload,
     DeployMcpServerPayload,
+    SetModelCategoryPayload,
+    UpdateDatasetSettingsPayload,
+    UpdateModelCategoryPayload,
     UpdateSkillSettingsPayload,
     UpdateStudioSettingsPayload,
 )
@@ -395,6 +400,67 @@ class OpenAPIClient:
         finally:
             if opened is not None:
                 opened.close()
+
+    # ==================================================================
+    # Models & Datasets (OpenAPI PRD v2 — prototype reference)
+    # ==================================================================
+    # 当前接口参考 OpenAPI PRD 协议实现，仅作为原型设计参考（待评审 PRD 设计）。
+    # 路径、字段及响应结构以后端实际实现为准。
+
+    def create_model(self, payload: CreateModelPayload | Mapping[str, Any]) -> JSON:
+        """``POST /models`` — create a new generic model repository."""
+        return self._request("POST", "/models", json_body=dict(payload))
+
+    def set_model_category(
+        self,
+        owner: str,
+        repo_name: str,
+        payload: SetModelCategoryPayload | Mapping[str, Any],
+    ) -> JSON:
+        """``POST /models/{owner}/{repo_name}/category`` — set or change model category."""
+        return self._request(
+            "POST",
+            f"/models/{owner}/{repo_name}/category",
+            json_body=dict(payload),
+        )
+
+    def update_model_category(
+        self,
+        owner: str,
+        repo_name: str,
+        payload: UpdateModelCategoryPayload | Mapping[str, Any],
+    ) -> JSON:
+        """``PATCH /models/{owner}/{repo_name}/category`` — partial update of category fields."""
+        return self._request(
+            "PATCH",
+            f"/models/{owner}/{repo_name}/category",
+            json_body=dict(payload),
+        )
+
+    def create_dataset(self, payload: CreateDatasetPayload | Mapping[str, Any]) -> JSON:
+        """``POST /datasets`` — create a new dataset repository."""
+        return self._request("POST", "/datasets", json_body=dict(payload))
+
+    def update_dataset_settings(
+        self,
+        owner: str,
+        repo_name: str,
+        settings: UpdateDatasetSettingsPayload | Mapping[str, Any],
+    ) -> JSON:
+        """``PATCH /datasets/{owner}/{repo_name}/settings`` — update dataset settings."""
+        return self._request(
+            "PATCH",
+            f"/datasets/{owner}/{repo_name}/settings",
+            json_body=dict(settings),
+        )
+
+    def list_aigc_model_options(self) -> JSON:
+        """``GET /model/aigc/options`` — fetch AIGC option values."""
+        return self._request("GET", "/model/aigc/options", require_token=False)
+
+    def list_science_model_options(self) -> JSON:
+        """``GET /model/science/options`` — fetch science model option values."""
+        return self._request("GET", "/model/science/options", require_token=False)
 
     # ==================================================================
     # Skills

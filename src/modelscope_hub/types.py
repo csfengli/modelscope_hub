@@ -310,16 +310,123 @@ class DeployMcpServerPayload(TypedDict, total=False):
     env_info: dict[str, str]
 
 
+# -----------------------------------------------------------------------------
+# Model / Dataset payloads (OpenAPI PRD v2 — prototype reference)
+# -----------------------------------------------------------------------------
+# 当前接口参考 OpenAPI PRD 协议实现，仅作为原型设计参考（待评审 PRD 设计）。
+# 路径、字段及响应结构以后端实际实现为准。
+
+class CreateModelPayload(TypedDict, total=False):
+    """Payload for POST /models — create a new generic model repository."""
+
+    owner: str
+    repo_name: str
+    display_name: str
+    license: str
+    license_name: str
+    license_link: str
+    visibility: str  # "public" | "private" | "gated"
+    description: str
+
+
+class SetModelCategoryPayload(TypedDict, total=False):
+    """Payload for POST /models/{owner}/{repo_name}/category."""
+
+    model_category: str  # "base" | "aigc" | "science"
+
+    # AIGC-specific
+    aigc_type: str  # "Checkpoint" | "LoRA" | "VAE"
+    base_model_architecture_type: str
+    base_model_architecture_subtype: str
+    base_model_id: str  # deprecated, optional
+    content_categories: dict[str, str]
+    version_name: str
+    trigger_words: list[str]
+    sample_images: list[dict[str, Any]]  # [{"url": str, "text": str}]
+    weight_files: list[dict[str, str]]  # [{"path_in_repo": str}]
+
+    # Science-specific
+    primary_subject_area: str
+    secondary_specialization: str
+
+    # Shared optional
+    cover_image: str
+
+
+class UpdateModelCategoryPayload(TypedDict, total=False):
+    """Payload for PATCH /models/{owner}/{repo_name}/category.
+
+    model_category must match the current model category. All other fields are
+    optional; omitted fields are left unchanged. Array fields (weight_files,
+    trigger_words, sample_images) are replaced as a whole.
+    """
+
+    model_category: str  # must match current category
+
+    # AIGC-specific
+    aigc_type: str
+    base_model_architecture_type: str
+    base_model_architecture_subtype: str
+    base_model_id: str  # deprecated, optional
+    content_categories: dict[str, str]
+    version_name: str
+    trigger_words: list[str]
+    version_description: str
+    sample_images: list[dict[str, Any]]
+    weight_files: list[dict[str, str]]
+
+    # Science-specific
+    primary_subject_area: str
+    secondary_specialization: str
+
+    # Shared optional
+    cover_image: str
+
+    # General settings
+    display_name: str
+    license: str
+    visibility: str
+    description: str
+
+
+class CreateDatasetPayload(TypedDict, total=False):
+    """Payload for POST /datasets — create a new dataset repository."""
+
+    owner: str
+    repo_name: str
+    display_name: str
+    license: str
+    license_name: str
+    license_link: str
+    visibility: str  # "public" | "private" | "gated"
+    description: str
+
+
+class UpdateDatasetSettingsPayload(TypedDict, total=False):
+    """Payload for PATCH /datasets/{owner}/{repo_name}/settings."""
+
+    display_name: str
+    license: str
+    visibility: str
+    login_required: bool
+    description: str
+
+
 __all__ = [
     "CacheInfo",
     "CachedRepoInfo",
     "CommitInfo",
+    "CreateDatasetPayload",
+    "CreateModelPayload",
     "CreateSkillPayload",
     "CreateStudioPayload",
     "DeployMcpServerPayload",
     "FileInfo",
     "PagedResult",
     "RepoInfo",
+    "SetModelCategoryPayload",
+    "UpdateDatasetSettingsPayload",
+    "UpdateModelCategoryPayload",
     "UpdateSkillSettingsPayload",
     "UpdateStudioSettingsPayload",
     "UserInfo",

@@ -44,6 +44,7 @@ from .errors import (
     NetworkError,
     NotExistError,
     NotSupportedError,
+    ServerError,
 )
 from .types import CacheInfo, FileInfo, PagedResult, RepoInfo, UserInfo
 from .utils.logger import get_logger
@@ -60,7 +61,11 @@ RepoTypeLike = "str | RepoType"
 _CREATABLE_TYPES: frozenset[RepoType] = frozenset(
     {RepoType.MODEL, RepoType.DATASET, RepoType.STUDIO, RepoType.SKILL}
 )
-_OPENAPI_CREATE_TYPES: frozenset[RepoType] = frozenset({RepoType.STUDIO, RepoType.SKILL})
+# OpenAPI-first repo types. Model/Dataset are added as prototype per PRD v2;
+# if the backend returns 404/501 we transparently fall back to legacy routes.
+_OPENAPI_CREATE_TYPES: frozenset[RepoType] = frozenset(
+    {RepoType.MODEL, RepoType.DATASET, RepoType.STUDIO, RepoType.SKILL}
+)
 _OPENAPI_DETAIL_TYPES: frozenset[RepoType] = frozenset(
     {RepoType.MODEL, RepoType.DATASET, RepoType.STUDIO, RepoType.SKILL}
 )
@@ -256,6 +261,20 @@ class HubApi:
             return visibility
         return int(Visibility.from_label(str(visibility)))
 
+    @staticmethod
+    def _visibility_to_openapi_label(visibility_int: int | None) -> str | None:
+        """Convert the internal visibility integer to the OpenAPI string label."""
+        if visibility_int is None:
+            return None
+        try:
+            vis = Visibility(visibility_int)
+        except ValueError:
+            return None
+        # OpenAPI PRD v2 uses "gated" for what the SDK internally calls INTERNAL.
+        if vis is Visibility.INTERNAL:
+            return "gated"
+        return vis.label
+
     _PAGED_ITEM_KEYS = (
         "items", "list", "data", "results",
         "models", "datasets", "skills", "servers", "mcp_server_list",
@@ -324,6 +343,7 @@ class HubApi:
             "Id": "id",
             "Path": "owner",
             "Name": "name",
+            "repo_name": "name",
             "Owner": "owner",
             "Visibility": "visibility",
             "License": "license",
@@ -556,8 +576,8 @@ class HubApi:
 
         Routing is decided by ``repo_type``:
 
-        * ``studio`` / ``skill`` → OpenAPI ``POST /studios`` / ``POST /skills``
-        * ``model`` / ``dataset`` → legacy ``POST /api/v1/{type}s``
+        * ``studio`` / ``skill`` / ``model`` / ``dataset`` → OpenAPI first
+        * ``model`` / ``dataset`` fall back to legacy ``POST /api/v1/{type}s`` when the OpenAPI endpoint returns 404/501
 
         Parameters
         ----------
@@ -631,13 +651,22 @@ class HubApi:
                     payload["private"] = is_private
                 if chinese_name is not None:
                     payload["display_name"] = chinese_name
-            else:
+            elif rt is RepoType.SKILL:
                 payload = {
                     "owner": owner,
                     "skill_name": name,
                 }
                 if vis is not None:
                     payload["private"] = is_private
+                if chinese_name is not None:
+                    payload["display_name"] = chinese_name
+            else:
+                # Model / Dataset: OpenAPI PRD v2 — prototype reference.
+                # 当前接口参考 OpenAPI PRD 协议实现，仅作为原型设计参考（待评审 PRD 设计）。
+                payload = {"owner": owner, "repo_name": name}
+                vis_label = self._visibility_to_openapi_label(vis)
+                if vis_label is not None:
+                    payload["visibility"] = vis_label
                 if chinese_name is not None:
                     payload["display_name"] = chinese_name
             if license is not None:
@@ -648,14 +677,23 @@ class HubApi:
                 if old_key in extra:
                     extra[new_key] = extra.pop(old_key)
             payload.update(extra)
-            data = (
-                self.openapi.create_studio(payload)
-                if rt is RepoType.STUDIO
-                else self.openapi.create_skill(payload)
-            )
-            return self._repo_info_from_payload(
-                data, rt, owner_hint=owner, name_hint=name
-            )
+
+            create_fn = {
+                RepoType.STUDIO: self.openapi.create_studio,
+                RepoType.SKILL: self.openapi.create_skill,
+                RepoType.MODEL: self.openapi.create_model,
+                RepoType.DATASET: self.openapi.create_dataset,
+            }[rt]
+            try:
+                data = create_fn(payload)
+                return self._repo_info_from_payload(
+                    data, rt, owner_hint=owner, name_hint=name
+                )
+            except (NotExistError, ServerError) as exc:
+                # 当前接口参考 OpenAPI PRD 协议实现，仅作为原型设计参考（待评审 PRD 设计）。
+                # 如果 OpenAPI 端点尚未上线（404/501），降级到 legacy 路由保持兼容。
+                if getattr(exc, "status_code", None) not in (404, 501):
+                    raise
 
         if rt is RepoType.DATASET:
             body: dict[str, Any] = {
@@ -681,6 +719,60 @@ class HubApi:
         return self._repo_info_from_payload(
             data, rt, owner_hint=owner, name_hint=name
         )
+
+    # ------------------------------------------------------------------
+    # Model category & option enums (OpenAPI PRD v2 — prototype reference)
+    # ------------------------------------------------------------------
+    # 当前接口参考 OpenAPI PRD 协议实现，仅作为原型设计参考（待评审 PRD 设计）。
+
+    def set_model_category(
+        self,
+        repo_id: str,
+        repo_type: RepoTypeLike,
+        *,
+        model_category: str,
+        **kwargs: Any,
+    ) -> dict:
+        """Set or change the model category (base/aigc/science) and category-specific fields.
+
+        Weight files must already be uploaded to the repo via upload_file/upload_folder.
+        """
+        rt = self._normalize_repo_type(repo_type)
+        if rt is not RepoType.MODEL:
+            raise NotSupportedError("set_model_category only supports repo_type='model'.")
+        owner, name = self._parse_repo_id(repo_id)
+        payload: dict[str, Any] = {"model_category": model_category}
+        payload.update(kwargs)
+        return self.openapi.set_model_category(owner, name, payload)
+
+    def update_model_category(
+        self,
+        repo_id: str,
+        repo_type: RepoTypeLike,
+        *,
+        model_category: str,
+        **kwargs: Any,
+    ) -> dict:
+        """Partially update model info, including general settings and category-specific fields.
+
+        model_category must match the current model category. To change category,
+        use set_model_category() instead.
+        """
+        rt = self._normalize_repo_type(repo_type)
+        if rt is not RepoType.MODEL:
+            raise NotSupportedError("update_model_category only supports repo_type='model'.")
+        owner, name = self._parse_repo_id(repo_id)
+        payload: dict[str, Any] = {"model_category": model_category}
+        payload.update(kwargs)
+        return self.openapi.update_model_category(owner, name, payload)
+
+    def list_aigc_model_options(self) -> dict:
+        """Fetch AIGC model option values."""
+        return self.openapi.list_aigc_model_options()
+
+    def list_science_model_options(self) -> dict:
+        """Fetch science model option values."""
+        return self.openapi.list_science_model_options()
 
     def get_repo(
         self,

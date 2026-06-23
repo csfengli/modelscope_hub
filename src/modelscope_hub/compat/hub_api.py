@@ -139,6 +139,32 @@ class LegacyHubApi:
                 return None
             raise
 
+    # OpenAPI PRD v2 compatible helpers — prototype reference.
+    # 当前接口参考 OpenAPI PRD 协议实现，仅作为原型设计参考（待评审 PRD 设计）。
+    def set_model_category(
+        self, model_id: str, *,
+        token: str | None = None,
+        endpoint: str | None = None,
+        **kwargs: Any,
+    ) -> dict:
+        """Set or change model category. Wraps HubApi.set_model_category(repo_type="model")."""
+        api = self._api
+        if token or endpoint:
+            api = HubApi(token=token, endpoint=endpoint or self._endpoint)
+        return api.set_model_category(model_id, RepoType.MODEL, **kwargs)
+
+    def update_model_category(
+        self, model_id: str, *,
+        token: str | None = None,
+        endpoint: str | None = None,
+        **kwargs: Any,
+    ) -> dict:
+        """Partially update model category fields. Wraps HubApi.update_model_category(repo_type='model')."""
+        api = self._api
+        if token or endpoint:
+            api = HubApi(token=token, endpoint=endpoint or self._endpoint)
+        return api.update_model_category(model_id, RepoType.MODEL, **kwargs)
+
     def create_model(self, model_id: str, **kwargs: Any) -> str:
         """Create a model repo (legacy signature).
 
