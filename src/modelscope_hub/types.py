@@ -359,6 +359,10 @@ class UpdateModelCategoryPayload(TypedDict, total=False):
     model_category must match the current model category. All other fields are
     optional; omitted fields are left unchanged. Array fields (weight_files,
     trigger_words, sample_images) are replaced as a whole.
+
+    This payload focuses on category-specific fields only. General settings
+    (display_name, license, visibility, description) must be updated via
+    PATCH /models/{owner}/{repo_name}/settings.
     """
 
     model_category: str  # must match current category
@@ -382,11 +386,35 @@ class UpdateModelCategoryPayload(TypedDict, total=False):
     # Shared optional
     cover_image: str
 
-    # General settings
-    display_name: str
-    license: str
-    visibility: str
-    description: str
+
+class SetDatasetCategoryPayload(TypedDict, total=False):
+    """Payload for POST /datasets/{owner}/{repo_name}/category."""
+
+    dataset_category: str  # "basic" | "science"
+
+    # Science-specific
+    primary_subject_area: str
+    secondary_specialization: str
+
+    # Shared optional
+    cover_image: str
+
+
+class UpdateDatasetCategoryPayload(TypedDict, total=False):
+    """Payload for PATCH /datasets/{owner}/{repo_name}/category.
+
+    dataset_category must match the current dataset category. All other fields
+    are optional; omitted fields are left unchanged.
+    """
+
+    dataset_category: str  # must match current category
+
+    # Science-specific
+    primary_subject_area: str
+    secondary_specialization: str
+
+    # Shared optional
+    cover_image: str
 
 
 class CreateDatasetPayload(TypedDict, total=False):
@@ -424,7 +452,9 @@ __all__ = [
     "FileInfo",
     "PagedResult",
     "RepoInfo",
+    "SetDatasetCategoryPayload",
     "SetModelCategoryPayload",
+    "UpdateDatasetCategoryPayload",
     "UpdateDatasetSettingsPayload",
     "UpdateModelCategoryPayload",
     "UpdateSkillSettingsPayload",

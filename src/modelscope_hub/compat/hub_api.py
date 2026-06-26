@@ -165,6 +165,30 @@ class LegacyHubApi:
             api = HubApi(token=token, endpoint=endpoint or self._endpoint)
         return api.update_model_category(model_id, RepoType.MODEL, **kwargs)
 
+    def set_dataset_category(
+        self, dataset_id: str, *,
+        token: str | None = None,
+        endpoint: str | None = None,
+        **kwargs: Any,
+    ) -> dict:
+        """Set or change dataset category. Wraps HubApi.set_dataset_category(repo_type='dataset')."""
+        api = self._api
+        if token or endpoint:
+            api = HubApi(token=token, endpoint=endpoint or self._endpoint)
+        return api.set_dataset_category(dataset_id, RepoType.DATASET, **kwargs)
+
+    def update_dataset_category(
+        self, dataset_id: str, *,
+        token: str | None = None,
+        endpoint: str | None = None,
+        **kwargs: Any,
+    ) -> dict:
+        """Partially update dataset category fields. Wraps HubApi.update_dataset_category(repo_type='dataset')."""
+        api = self._api
+        if token or endpoint:
+            api = HubApi(token=token, endpoint=endpoint or self._endpoint)
+        return api.update_dataset_category(dataset_id, RepoType.DATASET, **kwargs)
+
     def create_model(self, model_id: str, **kwargs: Any) -> str:
         """Create a model repo (legacy signature).
 

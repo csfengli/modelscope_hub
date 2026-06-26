@@ -41,7 +41,9 @@ from .types import (
     CreateSkillPayload,
     CreateStudioPayload,
     DeployMcpServerPayload,
+    SetDatasetCategoryPayload,
     SetModelCategoryPayload,
+    UpdateDatasetCategoryPayload,
     UpdateDatasetSettingsPayload,
     UpdateModelCategoryPayload,
     UpdateSkillSettingsPayload,
@@ -454,6 +456,32 @@ class OpenAPIClient:
             json_body=dict(settings),
         )
 
+    def set_dataset_category(
+        self,
+        owner: str,
+        repo_name: str,
+        payload: SetDatasetCategoryPayload | Mapping[str, Any],
+    ) -> JSON:
+        """``POST /datasets/{owner}/{repo_name}/category`` — set or change dataset category."""
+        return self._request(
+            "POST",
+            f"/datasets/{owner}/{repo_name}/category",
+            json_body=dict(payload),
+        )
+
+    def update_dataset_category(
+        self,
+        owner: str,
+        repo_name: str,
+        payload: UpdateDatasetCategoryPayload | Mapping[str, Any],
+    ) -> JSON:
+        """``PATCH /datasets/{owner}/{repo_name}/category`` — partial update of dataset category fields."""
+        return self._request(
+            "PATCH",
+            f"/datasets/{owner}/{repo_name}/category",
+            json_body=dict(payload),
+        )
+
     def list_aigc_model_options(self) -> JSON:
         """``GET /model/aigc/options`` — fetch AIGC option values."""
         return self._request("GET", "/model/aigc/options", require_token=False)
@@ -461,6 +489,10 @@ class OpenAPIClient:
     def list_science_model_options(self) -> JSON:
         """``GET /model/science/options`` — fetch science model option values."""
         return self._request("GET", "/model/science/options", require_token=False)
+
+    def list_science_dataset_options(self) -> JSON:
+        """``GET /dataset/science/options`` — fetch science dataset option values."""
+        return self._request("GET", "/dataset/science/options", require_token=False)
 
     # ==================================================================
     # Skills

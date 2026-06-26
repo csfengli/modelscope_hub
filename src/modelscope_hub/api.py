@@ -753,10 +753,11 @@ class HubApi:
         model_category: str,
         **kwargs: Any,
     ) -> dict:
-        """Partially update model info, including general settings and category-specific fields.
+        """Partially update model category-specific fields only.
 
         model_category must match the current model category. To change category,
-        use set_model_category() instead.
+        use set_model_category() instead. General settings (display_name, license,
+        visibility, description) must be updated via update_repo_settings().
         """
         rt = self._normalize_repo_type(repo_type)
         if rt is not RepoType.MODEL:
@@ -766,6 +767,44 @@ class HubApi:
         payload.update(kwargs)
         return self.openapi.update_model_category(owner, name, payload)
 
+    def set_dataset_category(
+        self,
+        repo_id: str,
+        repo_type: RepoTypeLike,
+        *,
+        dataset_category: str,
+        **kwargs: Any,
+    ) -> dict:
+        """Set or change the dataset category (basic/science) and category-specific fields."""
+        rt = self._normalize_repo_type(repo_type)
+        if rt is not RepoType.DATASET:
+            raise NotSupportedError("set_dataset_category only supports repo_type='dataset'.")
+        owner, name = self._parse_repo_id(repo_id)
+        payload: dict[str, Any] = {"dataset_category": dataset_category}
+        payload.update(kwargs)
+        return self.openapi.set_dataset_category(owner, name, payload)
+
+    def update_dataset_category(
+        self,
+        repo_id: str,
+        repo_type: RepoTypeLike,
+        *,
+        dataset_category: str,
+        **kwargs: Any,
+    ) -> dict:
+        """Partially update dataset category-specific fields only.
+
+        dataset_category must match the current dataset category. To change
+        category, use set_dataset_category() instead.
+        """
+        rt = self._normalize_repo_type(repo_type)
+        if rt is not RepoType.DATASET:
+            raise NotSupportedError("update_dataset_category only supports repo_type='dataset'.")
+        owner, name = self._parse_repo_id(repo_id)
+        payload: dict[str, Any] = {"dataset_category": dataset_category}
+        payload.update(kwargs)
+        return self.openapi.update_dataset_category(owner, name, payload)
+
     def list_aigc_model_options(self) -> dict:
         """Fetch AIGC model option values."""
         return self.openapi.list_aigc_model_options()
@@ -773,6 +812,10 @@ class HubApi:
     def list_science_model_options(self) -> dict:
         """Fetch science model option values."""
         return self.openapi.list_science_model_options()
+
+    def list_science_dataset_options(self) -> dict:
+        """Fetch science dataset option values."""
+        return self.openapi.list_science_dataset_options()
 
     def get_repo(
         self,
